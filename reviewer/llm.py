@@ -38,7 +38,7 @@ def call_llm(system: str, user: str, agent: str = ""):
     # Инициализируем заранее, чтобы переменные существовали при любом сценарии.
     tokens_in = 0
     tokens_out = 0
-    model = os.getenv("LLM_MODEL", "GigaChat")
+    model = os.getenv("LLM_MODEL", "GigaChat-2")
 
     if not creds:
         # Оффлайн-заглушка: без ключа не ходим в сеть, возвращаем валидный JSON
