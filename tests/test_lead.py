@@ -61,3 +61,21 @@ def test_garbage_dropped():
     result = lead_reviewer([make(), "мусор", {"line": 0}, None])
     assert len(result["findings"]) == 1
     assert lead_reviewer("не список") == {"verdict": "LGTM", "findings": []}
+
+def test_verified_all_false_and_mixed():
+    all_false = lead_reviewer([make(verified=False), make(verified=False)])
+    assert all_false["findings"][0]["verified"] is False
+
+    mixed = lead_reviewer([make(verified=False), make()])
+    assert mixed["findings"][0]["verified"] is False
+
+
+def test_sorting_by_type_when_severity_and_line_equal():
+    items = [
+        make(line=5, type_="security", severity="high"),
+        make(line=5, type_="logic", severity="high")
+    ]
+    findings = lead_reviewer(items)["findings"]
+    assert len(findings) == 2
+    assert findings[0]["type"] == "logic"
+    assert findings[1]["type"] == "security"
