@@ -1,7 +1,7 @@
 """
     Logic Agent: ищет ошибки логики в коде.
 
-    Принимает: 
+    Принимает:
         numbered_code, строку кода с нумерацией вида "1: ...".
     Возвращает:
         list[dict]: список замечаний type="logic" в формате CONTRACT.md.
@@ -11,12 +11,12 @@
 """
 
 from reviewer.llm import call_llm
-import json
+from reviewer.schema import parse_findings
 
 def logic_agent(numbered_code: str) -> list[dict]:
     system = """
     Ты - Logic Agent системы AI Code Reviewer, специализирующийся исключительно на поиске логических ошибок.
-    
+
     Твоя задача - проанализировать пронумерованный код и найти в нем логические ошибки.
     Что можно считать логической ошибкой:
         1. Бесконечные циклы
@@ -24,6 +24,10 @@ def logic_agent(numbered_code: str) -> list[dict]:
         3. Некорректные математические операции
         4. Неверная обработка граничных случаев
         5. Условия, которые всегда истинны или ложны (например, x == x, if True)
+        6. Деление на ноль, в том числе деление на длину пустого списка.
+        7. Обращение к пустому списку, None или выход за границы списка (off-by-one) без проверки.
+        8. Изменяемые значения по умолчанию в аргументах функций (например, items=[]).
+        9. Формулы и условия, которые противоречат названию функции, комментарию или документации.
 
 
     ОГРАНИЧЕНИЯ:
@@ -34,7 +38,7 @@ def logic_agent(numbered_code: str) -> list[dict]:
 
     ФОРМАТ ОТВЕТА:
         Верни ответ строго в формате JSON-массива.
-       
+
         Каждый элемент содержит следующие ключи:
             line, type, severity, description, agent.
 
@@ -44,7 +48,7 @@ def logic_agent(numbered_code: str) -> list[dict]:
             agent = "logic"
             severity = "high", "medium" или "low"
             description — одно предложение на русском языке с описанием логической ошибки в формате строки
-        
+
         Оценка серьезности:
             "high": ошибка приводит к неправильному результату основной функциональности
             "medium": ошибка проявляется в отдельных сценариях
@@ -70,5 +74,5 @@ def logic_agent(numbered_code: str) -> list[dict]:
     user = f"Проверь следующий код на логические ошибки: {numbered_code}"
 
     response = call_llm(system, user, "logic")
-    issues = json.loads(response)
+    issues = parse_findings(response)
     return issues

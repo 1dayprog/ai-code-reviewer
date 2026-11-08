@@ -5,60 +5,52 @@
        numbered_code (код с нумерацией "1: ...") и findings (список замечаний в формате CONTRACT.md).
   Возвращает:
   - настоящие проблемы с verified=True;
-  - сомнительные оставить с verified=False;
-  - явно ложные убрать из списка.
+  - сомнительные (нет вердикта от модели) с verified=False;
+  - явно ложные убирает из списка.
+"""
+
+from reviewer.llm import call_llm
+from reviewer.schema import parse_findings
+
+SYSTEM = """
+Ты - Verifier Agent системы AI Code Reviewer. Тебе дают Python-код с номерами строк
+и пронумерованный список замечаний, найденных другими проверяющими.
+
+Для КАЖДОГО замечания самостоятельно реши, является ли оно настоящей проблемой
+именно в этом коде. Будь скептичен: отклоняй замечания, которые неверны,
+надуманы, преувеличены или относятся к коду, которого здесь нет.
+
+ФОРМАТ ОТВЕТА:
+    Верни строго JSON-массив без Markdown и пояснений вне JSON.
+    Один элемент на каждое замечание:
+    [{"id": <номер замечания>, "valid": true или false, "reason": "<коротко по-русски>"}]
 """
 
 
 def verifier_agent(numbered_code: str, findings: list[dict]) -> list[dict]:
-   
-    verified_findings = []
-    
-    code_lines = {}
-    for line in numbered_code.splitlines():
-        if ":" in line:
-            parts = line.split(":", 1)
-            if parts[0].strip().isdigit():
-                code_lines[int(parts[0].strip())] = parts[1]
-                
-    for finding in findings:
+    if not findings:
+        return []
+
+    items = [
+        f"{i}: строка {f['line']}, тип {f['type']}, {f['description']}"
+        for i, f in enumerate(findings, start=1)
+    ]
+    user = f"Код:\n{numbered_code}\n\nЗамечания:\n" + "\n".join(items)
+
+    verdicts = parse_findings(call_llm(SYSTEM, user, "verifier"))
+    by_id = {v.get("id"): v for v in verdicts if isinstance(v, dict)}
+
+    result = []
+    for i, finding in enumerate(findings, start=1):
+        verdict = by_id.get(i)
         new_finding = dict(finding)
-        
-        line_num = new_finding.get("line")
-        issue_type = new_finding.get("type", "").lower()
-        message = new_finding.get("message", "").lower()
-        
-        is_verified = False
-        keep_finding = False
-        
-
-        if line_num is not None and line_num not in code_lines:
-            new_finding["verified"] = False
-            new_finding["verifier_comment"] = f"Строка {line_num} не найдена в предоставленном коде."
-            verified_findings.append(new_finding)
-            continue
-
-        if "undefined" in issue_type or "not defined" in message:
-            var_name = new_finding.get("variable")
-            if var_name and var_name in numbered_code:
-                is_verified = False
-                keep_finding = False
-            else:
-                is_verified = True
-                keep_finding = True
-                
-        
-        elif "style" in issue_type or "naming" in issue_type:
-            is_verified = False
-            keep_finding = True
-            
-        
+        if verdict is None:
+            new_finding["verified"] = False       # вердикта нет: оставляем как сомнительное
+        elif verdict.get("valid") is True:
+            new_finding["verified"] = True
         else:
-            is_verified = True
-            keep_finding = True
-       
-        if keep_finding:
-            new_finding["verified"] = is_verified
-            verified_findings.append(new_finding)
-            
-    return verified_findings
+            continue                              # явно ложное: убираем
+        if verdict and verdict.get("reason"):
+            new_finding["verifier_comment"] = str(verdict["reason"])
+        result.append(new_finding)
+    return result

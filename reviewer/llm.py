@@ -1,7 +1,7 @@
-"""Заглушка обёртки над LLM.
+"""Обёртка над LLM (GigaChat).
 
-Владелец: Backend-разработчик. Замените тела функций, имена и сигнатуры
-не меняйте: на них опирается pipeline.py.
+Владелец: Backend-разработчик. Имена и сигнатуры функций не меняйте:
+на них опирается pipeline.py. Без GIGACHAT_CREDENTIALS работает оффлайн-заглушка.
 """
 import os
 import json
@@ -18,7 +18,7 @@ PRICE_INPUT_PER_1K = 0.0005
 PRICE_OUTPUT_PER_1K = 0.001
 
 def reset_stats() -> None:
-    """Обнуляет счётчики вызовов, токенов и стоимости. В заглушке ничего не делает."""
+    """Обнуляет счётчики вызовов, токенов и стоимости."""
     _stats["calls"] = 0
     _stats["tokens"] = 0
     _stats["cost_usd"] = 0.0
@@ -30,7 +30,11 @@ def get_stats() -> dict:
     return dict(_stats)
 
 def call_llm(system: str, user: str, agent: str = ""):
-    """Отправляет запрос в LLM. В заглушке не реализовано."""
+    """Отправляет запрос в LLM и возвращает текст ответа.
+
+    Без ключа возвращает оффлайн-заглушку. При сбое LLM бросает RuntimeError,
+    pipeline.py запишет его в errors (а не выдаст ложный LGTM).
+    """
     started = time.perf_counter()
 
     creds = os.getenv("GIGACHAT_CREDENTIALS")
@@ -86,12 +90,11 @@ def call_llm(system: str, user: str, agent: str = ""):
                 tokens_in = usage.prompt_tokens if usage else 0
                 tokens_out = usage.completion_tokens if usage else 0
         except Exception as exc:
-            # Сеть/авторизация/парсинг — не роняем pipeline,
-            # возвращаем пустой валидный список и логируем.
+            # Сеть/авторизация: не прячем сбой под видом пустого ответа,
+            # иначе система выдаст ложный LGTM. pipeline.py поймает исключение.
             logger.warning("LLM call failed agent=%s: %s", agent, exc)
-            text = "[]"
-            tokens_in = 0
-            tokens_out = 0
+            _stats["calls"] += 1
+            raise RuntimeError(f"LLM недоступна: {exc}") from exc
 
     cost = (tokens_in / 1000) * PRICE_INPUT_PER_1K + (tokens_out / 1000) * PRICE_OUTPUT_PER_1K
     elapsed = time.perf_counter() - started
