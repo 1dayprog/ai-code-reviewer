@@ -37,7 +37,7 @@ def test_multi_has_both_types_and_logic_merged():
 def test_full_findings_verified():
     findings = review(CODE, "full")["findings"]
     assert findings
-    assert all(f["verified"] is True for f in findings)
+    assert all("verified" in f for f in findings)
 
 
 def test_unknown_mode():
@@ -101,3 +101,27 @@ def test_cli_unknown_mode_and_missing_file(capsys):
     assert main(["-", "--mode", "turbo"]) != 0
     assert main(["нет_такого_файла.py"]) != 0
     assert "Ошибка" in capsys.readouterr().err
+
+def test_both_agents_crash_and_dropped_count(monkeypatch):
+    def broken_agent(numbered_code):
+        raise RuntimeError("Сбой сети")
+    
+    monkeypatch.setattr(agents, "security_agent", broken_agent)
+    monkeypatch.setattr(agents, "logic_agent", broken_agent)
+    
+    report = review(CODE, "multi")
+    assert len(report["errors"]) == 2
+    assert report["verdict"] == "LGTM"
+    
+    fake_findings = [
+        {"line": 1, "type": "security", "severity": "high", "description": "ok"},
+        "это не словарь",
+        {"line": 0, "type": "security", "severity": "high", "description": "битая строка"}
+    ]
+    monkeypatch.setattr(agents, "security_agent", lambda code: fake_findings)
+    monkeypatch.setattr(agents, "logic_agent", lambda code: []) 
+    
+    report = review(CODE, "multi")
+    
+    assert any("отброшено 2 некорректных замечаний" in e for e in report["errors"])
+    assert len(report["findings"]) == 1

@@ -9,6 +9,8 @@
     verified    bool  необязательное поле, ставит Verifier
 """
 
+import json
+
 TYPES = ("security", "logic")
 SEVERITIES = ("high", "medium", "low")
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
@@ -44,3 +46,20 @@ def clean_findings(items) -> tuple[list[dict], int]:
         return [], 1
     valid = [dict(item) for item in items if is_valid_finding(item)]
     return valid, len(items) - len(valid)
+
+
+def parse_findings(text) -> list:
+    """Достаёт JSON-список из ответа модели.
+
+    Терпит ограды ```json и текст вокруг: берёт всё от первой "[" до последней "]".
+    Если списка нет или JSON битый, бросает исключение (пайплайн запишет его в errors).
+    """
+    if not isinstance(text, str):
+        raise ValueError("ответ модели не является строкой")
+    start, end = text.find("["), text.rfind("]")
+    if start == -1 or end <= start:
+        raise ValueError("в ответе модели нет JSON-списка")
+    data = json.loads(text[start:end + 1])
+    if not isinstance(data, list):
+        raise ValueError("ответ модели не является списком")
+    return data
