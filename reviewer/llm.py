@@ -112,3 +112,80 @@ def call_llm(system: str, user: str, agent: str = ""):
     })
     logger.info("LLM call agent=%s tokens=%s cost=%.6f", agent, tokens_in + tokens_out, cost)
     return text
+
+
+# ===== веб интерфейс =====
+# запускать так: streamlit run llm.py
+# я долго думал как сделать без app.py, в итоге сделал прямо тут
+
+def _run_streamlit_app():
+    import streamlit as st
+    # импорт внутри функции потому что если сверху то пайплайн ломается
+    # (проверял, ругается)
+
+    st.set_page_config(page_title="LLM Code Reviewer", layout="wide")
+    st.title("LLM Code Reviewer")
+
+    # сайдбар со статой
+    with st.sidebar:
+        st.header("Статистика")
+        if st.button("Сбросить"):
+            reset_stats()
+            st.rerun()
+        s = get_stats()
+        st.write("Вызовов:", s["calls"])
+        st.write("Токенов:", s["tokens"])
+        st.write("Стоимость:", round(s["cost_usd"], 6))
+
+    # два столбца
+    c1, c2 = st.columns(2)
+
+    with c1:
+        sys_p = st.text_area(
+            "System prompt",
+            "Ты ревьюер кода. Верни JSON массив findings.",
+            height=120
+        )
+        ag = st.selectbox("Agent", ["reviewer", "security-reviewer", "verifier"])
+
+    with c2:
+        code = st.text_area(
+            "Код",
+            "def foo(x):\n    return x / 0",
+            height=120
+        )
+
+    if st.button("Проверить"):
+        if code.strip() == "":
+            st.warning("код пустой")
+        else:
+            with st.spinner("думаем..."):
+                try:
+                    res = call_llm(sys_p, code, agent=ag)
+                    st.subheader("Что вернула LLM")
+                    st.code(res, language="json")
+
+                    # пробуем распарсить, вдруг не json
+                    try:
+                        data = json.loads(res)
+                        st.subheader("Findings")
+                        if len(data) > 0:
+                            st.dataframe(data)
+                        else:
+                            st.info("пусто, значит норм")
+                    except:
+                        # except без типа потому что мне лень было ловить конкретное
+                        st.warning("не json, ну и ладно")
+
+                except RuntimeError as e:
+                    st.error("ошибка: " + str(e))
+                    st.write("наверно ключ не тот или интернет отвалился")
+
+    # статистика внизу
+    s2 = get_stats()
+    if s2["calls"] > 0:
+        st.write("последний вызов, токенов:", s2["tokens"], "цена:", round(s2["cost_usd"], 6))
+
+
+if __name__ == "__main__":
+    _run_streamlit_app()
