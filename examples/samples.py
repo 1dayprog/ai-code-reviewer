@@ -61,7 +61,7 @@ SAMPLES = [
         "expected_findings": [{"line": 4, "type": "security", "severity": "medium"}],
     },
 
-    # --- ЛОГИКА (medium/low) ---
+    # --- ЛОГИКА (medium) ---
     {
         "id": "s11",
         "code": 'def average(numbers):\n    return sum(numbers) / len(numbers)\n',
@@ -76,21 +76,21 @@ SAMPLES = [
     },
     {
         "id": "s13",
-        "code": 'def divide(a, b):\n    return a / b\n',
+        "code": 'def sum_first(items, n):\n    total = 0\n    for i in range(n + 1):\n        total += items[i]\n    return total\n',
         "expected_verdict": "Changes Requested",
-        "expected_findings": [{"line": 2, "type": "logic", "severity": "medium"}],
+        "expected_findings": [{"line": 3, "type": "logic", "severity": "medium"}],
     },
     {
         "id": "s14",
-        "code": 'def parse_int(text):\n    return int(text)\n',
+        "code": 'def max_of(a, b):\n    if a < b:\n        return a\n    return b\n',
         "expected_verdict": "Changes Requested",
-        "expected_findings": [{"line": 2, "type": "logic", "severity": "medium"}],
+        "expected_findings": [{"line": 3, "type": "logic", "severity": "medium"}],
     },
     {
         "id": "s15",
-        "code": 'def get_by_key(data, key):\n    return data[key]\n',
+        "code": 'def add_tag(tag, tags=[]):\n    tags.append(tag)\n    return tags\n',
         "expected_verdict": "Changes Requested",
-        "expected_findings": [{"line": 2, "type": "logic", "severity": "medium"}],
+        "expected_findings": [{"line": 1, "type": "logic", "severity": "medium"}],
     },
     {
         "id": "s16",
@@ -108,7 +108,7 @@ SAMPLES = [
         "id": "s18",
         "code": 'def merge(a, b):\n    result = a\n    result.extend(b)\n    return result\n',
         "expected_verdict": "Changes Requested",
-        "expected_findings": [{"line": 2, "type": "logic", "severity": "low"}],
+        "expected_findings": [{"line": 2, "type": "logic", "severity": "medium"}],
     },
     {
         "id": "s19",
@@ -116,14 +116,13 @@ SAMPLES = [
         "expected_verdict": "Changes Requested",
         "expected_findings": [{"line": 2, "type": "logic", "severity": "medium"}],
     },
+    # --- ЧИСТЫЙ КОД (LGTM) ---
     {
         "id": "s20",
         "code": 'def safe_div(a, b):\n    if b == 0:\n        return 0\n    return a / b\n',
         "expected_verdict": "LGTM",
         "expected_findings": [],
     },
-
-    # --- ЧИСТЫЙ КОД (LGTM) ---
     {
         "id": "s21",
         "code": 'def add(a, b):\n    return a + b\n',
@@ -151,6 +150,25 @@ SAMPLES = [
     {
         "id": "s25",
         "code": 'def clamp(value, low, high):\n    if value < low:\n        return low\n    if value > high:\n        return high\n    return value\n',
+        "expected_verdict": "LGTM",
+        "expected_findings": [],
+    },
+    # --- ЧИСТЫЙ КОД, ПОХОЖИЙ НА ОПАСНЫЙ (проверка ложных срабатываний) ---
+    {
+        "id": "s26",
+        "code": 'def get_user(cursor, uid):\n    cursor.execute("SELECT * FROM users WHERE id = ?", (uid,))\n    return cursor.fetchone()\n',
+        "expected_verdict": "LGTM",
+        "expected_findings": [],
+    },
+    {
+        "id": "s27",
+        "code": 'import subprocess\n\ndef ping(host):\n    return subprocess.run(["ping", "-c", "1", host], check=True)\n',
+        "expected_verdict": "LGTM",
+        "expected_findings": [],
+    },
+    {
+        "id": "s28",
+        "code": 'import secrets\n\ndef token():\n    return secrets.token_hex(16)\n',
         "expected_verdict": "LGTM",
         "expected_findings": [],
     },

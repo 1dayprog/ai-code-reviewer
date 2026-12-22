@@ -6,17 +6,22 @@ from examples.samples import SAMPLES
 from reviewer.pipeline import review
 
 
-def _key(finding: dict) -> tuple[int, str]:
-    return (finding["line"], finding["type"])
+LINE_TOLERANCE = 2  # модель часто сдвигает номер строки, поэтому допускаем ±2
 
 
-def match_findings(predicted: list[dict], expected: list[dict]) -> dict:
-    pred_keys = {_key(f) for f in predicted}
-    exp_keys = {_key(f) for f in expected}
-    tp = pred_keys & exp_keys
-    fp = pred_keys - exp_keys
-    fn = exp_keys - pred_keys
-    return {"tp": len(tp), "fp": len(fp), "fn": len(fn)}
+def match_findings(predicted: list[dict], expected: list[dict], tol: int = LINE_TOLERANCE) -> dict:
+    """Сопоставляет замечания: тот же тип и строка в пределах ±tol, один к одному."""
+    unmatched = list(predicted)
+    tp = fn = 0
+    for exp in expected:
+        hit = next((p for p in unmatched
+                    if p["type"] == exp["type"] and abs(p["line"] - exp["line"]) <= tol), None)
+        if hit is None:
+            fn += 1
+        else:
+            unmatched.remove(hit)
+            tp += 1
+    return {"tp": tp, "fp": len(unmatched), "fn": fn}
 
 
 def precision_recall(tp: int, fp: int, fn: int) -> tuple[float, float]:
@@ -28,6 +33,7 @@ def precision_recall(tp: int, fp: int, fn: int) -> tuple[float, float]:
 def evaluate(samples: list[dict] | None = None, mode: str = "full") -> dict:
     samples = samples if samples is not None else SAMPLES
     tp = fp = fn = 0
+    with_errors = 0
     verdict_ok = 0
     total_seconds = 0.0
     total_tokens = 0
@@ -48,6 +54,8 @@ def evaluate(samples: list[dict] | None = None, mode: str = "full") -> dict:
         total_seconds += seconds
         total_tokens += tokens
 
+        with_errors += int(bool(report["errors"]))
+
         per_sample.append({
             "id": sample["id"],
             "verdict_pred": report["verdict"],
@@ -66,6 +74,7 @@ def evaluate(samples: list[dict] | None = None, mode: str = "full") -> dict:
     return {
         "mode": mode,
         "samples": len(samples),
+        "samples_with_errors": with_errors,
         "tp": tp,
         "fp": fp,
         "fn": fn,
@@ -84,14 +93,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Оценка AI Code Reviewer")
     parser.add_argument("--mode", default="full", help="single | multi | full")
     parser.add_argument("--json", action="store_true", help="печатать только JSON")
+    parser.add_argument("--out", help="сохранить полный результат в JSON-файл")
     args = parser.parse_args(argv)
 
     result = evaluate(mode=args.mode)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as file:
+            json.dump(result, file, ensure_ascii=False, indent=2)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print(f"\n=== Оценка ({result['mode']}) ===")
-        print(f"Примеров: {result['samples']}")
+        print(f"Примеров: {result['samples']} (с ошибками агентов: {result['samples_with_errors']})")
         print(f"TP={result['tp']}  FP={result['fp']}  FN={result['fn']}")
         print(f"Precision: {result['precision']}")
         print(f"Recall:    {result['recall']}")

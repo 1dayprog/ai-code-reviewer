@@ -60,14 +60,30 @@ def test_evaluate_with_mocked_review(monkeypatch):
 
     result = ev.evaluate(samples, mode="full")
     assert result["samples"] == 2
-    assert result["tp"] == 2
-    assert result["fp"] == 0
+    # мок отвечает находкой и на чистый пример t2, поэтому там ложное срабатывание
+    assert result["tp"] == 1
+    assert result["fp"] == 1
     assert result["fn"] == 0
-    assert result["precision"] == 1.0
+    assert result["precision"] == 0.5
     assert result["recall"] == 1.0
+    assert result["samples_with_errors"] == 0
     assert result["verdict_accuracy"] == 0.5
     assert result["total_tokens"] == 20
     assert result["avg_tokens"] == 10.0
     assert result["total_seconds"] == 1.0
     assert result["avg_seconds"] == 0.5
     assert len(result["per_sample"]) == 2
+
+
+def test_match_findings_line_tolerance():
+    exp = [{"line": 5, "type": "logic"}]
+    assert ev.match_findings([{"line": 6, "type": "logic"}], exp) == {"tp": 1, "fp": 0, "fn": 0}
+    assert ev.match_findings([{"line": 7, "type": "logic"}], exp) == {"tp": 1, "fp": 0, "fn": 0}
+    assert ev.match_findings([{"line": 8, "type": "logic"}], exp) == {"tp": 0, "fp": 1, "fn": 1}
+    assert ev.match_findings([{"line": 5, "type": "security"}], exp) == {"tp": 0, "fp": 1, "fn": 1}
+
+
+def test_match_findings_one_to_one():
+    pred = [{"line": 5, "type": "logic"}]
+    exp = [{"line": 5, "type": "logic"}, {"line": 6, "type": "logic"}]
+    assert ev.match_findings(pred, exp) == {"tp": 1, "fp": 0, "fn": 1}
