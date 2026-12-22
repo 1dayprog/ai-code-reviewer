@@ -1,0 +1,97 @@
+[
+  {
+    "mode": "single",
+    "avg_time_s": 0.0,
+    "avg_tokens": 0,
+    "findings": [
+      {
+        "type": "logic",
+        "line": 1,
+        "severity": "medium",
+        "description": "stub from universal",
+        "message": "stub from universal",
+        "agent": "universal"
+      }
+    ],
+    "total_findings": 1,
+    "tp_findings": 0,
+    "fp_or_dup": 1,
+    "precision": 0.0,
+    "recall": 0.0,
+    "missed_truths": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "mode": "multi",
+    "avg_time_s": 0.0,
+    "avg_tokens": 0,
+    "findings": [
+      {
+        "type": "security",
+        "line": 1,
+        "severity": "high",
+        "description": "stub from security",
+        "message": "stub from security",
+        "agent": "security"
+      },
+      {
+        "type": "logic",
+        "line": 1,
+        "severity": "medium",
+        "description": "stub from logic",
+        "message": "stub from logic",
+        "agent": "logic"
+      }
+    ],
+    "total_findings": 2,
+    "tp_findings": 0,
+    "fp_or_dup": 2,
+    "precision": 0.0,
+    "recall": 0.0,
+    "missed_truths": [
+      0,
+      1,
+      2
+    ]
+  },
+  {
+    "mode": "full",
+    "avg_time_s": 0.0,
+    "avg_tokens": 0,
+    "findings": [
+      {
+        "type": "security",
+        "line": 1,
+        "severity": "high",
+        "description": "stub from security",
+        "message": "stub from security",
+        "agent": "security",
+        "verified": false,
+        "verifier_comment": "no verdict from model"
+      },
+      {
+        "type": "logic",
+        "line": 1,
+        "severity": "medium",
+        "description": "stub from logic",
+        "message": "stub from logic",
+        "agent": "logic",
+        "verified": false,
+        "verifier_comment": "no verdict from model"
+      }
+    ],
+    "total_findings": 2,
+    "tp_findings": 0,
+    "fp_or_dup": 2,
+    "precision": 0.0,
+    "recall": 0.0,
+    "missed_truths": [
+      0,
+      1,
+      2
+    ]
+  }
+]

@@ -10,9 +10,7 @@ import statistics
 import time
 from pathlib import Path
 
-# ВАЖНО: если в reviewer/pipeline.py функция называется иначе —
-# поменяй имя в этой строке (см. раздел 4 ниже).
-from reviewer.pipeline import run_pipeline
+from reviewer.pipeline import review
 
 
 # Разметка examples/demo.py: три заложенные ошибки
@@ -23,12 +21,6 @@ GROUND_TRUTH = [
 ]
 
 LINE_TOL = 1  # известный сдвиг номера строки на ±1
-
-
-def number_code(code: str) -> str:
-    return "\n".join(
-        f"{i}: {line}" for i, line in enumerate(code.splitlines(), start=1)
-    )
 
 
 def match(finding, truth) -> bool:
@@ -64,23 +56,37 @@ def score(findings, truths):
 
 
 def _extract_findings(res):
+    if isinstance(res, list):
+        return res
     if isinstance(res, dict):
-        return res.get("findings") or res.get("final_findings") or []
-    return res or []
+        for key in ("findings", "final_findings", "issues", "results"):
+            val = res.get(key)
+            if isinstance(val, list):
+                return val
+        report = res.get("report")
+        if isinstance(report, dict):
+            for key in ("findings", "issues", "results"):
+                val = report.get(key)
+                if isinstance(val, list):
+                    return val
+    return []
 
 
 def _extract_tokens(res):
     if isinstance(res, dict):
-        return res.get("tokens") or res.get("total_tokens") or 0
+        for key in ("tokens", "total_tokens", "token_usage"):
+            val = res.get(key)
+            if isinstance(val, (int, float)):
+                return int(val)
     return 0
 
 
-def run_mode(mode, numbered_code, runs=1):
+def run_mode(mode, code, runs=1):
     times, tokens, findings_list, errors = [], [], [], []
     for _ in range(runs):
         t0 = time.perf_counter()
         try:
-            res = run_pipeline(numbered_code, mode=mode)
+            res = review(code, mode=mode)
         except Exception as e:
             errors.append(str(e))
             continue
@@ -105,13 +111,12 @@ def run_mode(mode, numbered_code, runs=1):
 def main():
     code_path = Path("examples/demo.py")
     code = code_path.read_text(encoding="utf-8")
-    numbered = number_code(code)
 
     modes = ["single", "multi", "full"]
     rows = []
     for m in modes:
         print(f"Запуск режима {m}...")
-        rows.append(run_mode(m, numbered))
+        rows.append(run_mode(m, code))
 
     print("\n=== СРАВНЕНИЕ РЕЖИМОВ (examples/demo.py) ===")
     header = (
